@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lumen — Work, illuminated.</title>
+<style>
+/* ============================================================
+   TOKENS  (everything is driven by --p, the scroll progress)
+   ============================================================ */
+:root{
+  --p: 0;
+  --d1: clamp(0, calc(var(--p) * 1.6), 1);
+  --d2: clamp(0, calc(var(--p) * 2.6 - 1.6), 1);
+  --fo: 0;
+  --fs: 0.5;
+
+  --bg:    color-mix(in srgb, #f6f6f9, #08070b calc(var(--d1) * 100%));
+  --fg:    color-mix(in srgb, #17171f, #cabfc5 calc(var(--d1) * 100%));
+  --dim:   color-mix(in srgb, #6f6f80, #6d6167 calc(var(--d1) * 100%));
+  --line:  color-mix(in srgb, rgba(0,0,0,.09), rgba(255,255,255,.08) calc(var(--d1) * 100%));
+  --card:  color-mix(in srgb, #ffffff, #100d12 calc(var(--d1) * 100%));
+  --acc:   color-mix(in srgb, #5b57e8, #c0000c calc(var(--d2) * 100%));
+}
+
+*,*::before,*::after{ box-sizing: border-box; }
+html{ scroll-behavior: smooth; }
+
+body{
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color .12s linear;
+}
+
+/* ============================================================
+   FIXED FX LAYERS
+   ============================================================ */
+.fx{ position: relative; }
+
+.grain{
+  position: fixed; inset: -60%;
+  z-index: 40; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: calc(.05 + var(--d1) * .34);
+  mix-blend-mode: overlay;
+  animation: grainShift 1.1s steps(4) infinite;
+}
+@keyframes grainShift{
+  0%   { transform: translate(0,0); }
+  25%  { transform: translate(-2.5%, 1.8%); }
+  50%  { transform: translate(1.8%, -2.5%); }
+  75%  { transform: translate(-1.5%, -1.8%); }
+  100% { transform: translate(0,0); }
+}
+
+.scan{
+  position: fixed; inset: 0; z-index: 41; pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0,0,0,.16) 0px,
+    rgba(0,0,0,.16) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: calc(var(--d1) * .5);
+  mix-blend-mode: multiply;
+}
+
+.vignette{
+  position: fixed; inset: 0; z-index: 55; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%,
+      transparent 28%,
+      rgba(0,0,0,.55) 68%,
+      rgba(0,0,0,.97) 100%);
+  opacity: calc(var(--d1) * .95);
+}
+
+.blood{
+  position: fixed; inset: 0; z-index: 56; pointer-events: none;
+  background: radial-gradient(circle at 50% 62%, rgba(150,0,10,.45), transparent 62%);
+  opacity: var(--d2);
+  mix-blend-mode: screen;
+}
+
+/* ---------- the face ---------- */
+.face-wrap{
+  position: fixed; left: 50%; top: 50%;
+  width: min(76vmin, 680px);
+  aspect-ratio: 3 / 4;
+  transform: translate(-50%, -50%) scale(var(--fs));
+  opacity: var(--fo);
+  z-index: 80;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.face-breathe{
+  width: 100%; height: 100%;
+  animation: breathe 6.5s ease-in-out infinite;
+}
+@keyframes breathe{
+  0%,100% { transform: scale(1); }
+  50%     { transform: scale(1.035); }
+}
+.face{ width: 100%; height: 100%; display: block; filter: blur(1.1px); }
+
+/* ---------- jumpscare ---------- */
+body.strike{ animation: quake .055s steps(2) infinite; }
+@keyframes quake{
+  0%   { transform: translate(0,0) }
+  50%  { transform: translate(-6px, 3px) }
+  100% { transform: translate(5px, -4px) }
+}
+body.strike .face-wrap{
+  transform: translate(-50%, -50%) scale(3.4);
+  transition: transform .16s cubic-bezier(.15,.9,.3,1.5);
+}
+body.strike .face{ filter: blur(0) contrast(1.55) brightness(1.25); }
+body.strike::after{
+  content: ""; position: fixed; inset: 0; z-index: 999;
+  background: #c0000c; opacity: .38;
+  mix-blend-mode: screen; pointer-events: none;
+}
+
+/* ---------- jitter glitch ---------- */
+body.glitch main{ animation: jitter .1s steps(2) infinite; }
+@keyframes jitter{
+  0%   { transform: translate(0,0); }
+  50%  { transform: translate(-3px, 1px); }
+  100% { transform: translate(2px, -2px); }
+}
+
+/* ============================================================
+   PRIVATE JUMP VIDEO  (only shows if you configured one)
+   ============================================================ */
+#jumpVideo{
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;          /* 最大化裁剪，塞满整个屏幕 */
+  object-position: center;
+  background: #000;
+  z-index: 4000;              /* 盖住一切，包括红色闪光和脸 */
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .3s ease, visibility 0s linear .3s;
+  will-change: opacity;
+}
+#jumpVideo.live{
+  visibility: visible;
+  opacity: 1;
+  transition: opacity .3s ease;
+}
+
+/* ============================================================
+   HIDDEN VAULT PANEL (owner-only configuration)
+   ============================================================ */
+.vault{
+  position: fixed; inset: 0;
+  z-index: 3000;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0,0,0,.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.vault.open{ display: grid; }
+.vault-box{
+  width: min(540px, 100%);
+  background: #0c0a0f;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 14px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 50px 140px -30px #000;
+  color: #ddd3d9;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.vault-box h4{
+  margin: 0 0 7px;
+  font-size: 15px;
+  letter-spacing: -.01em;
+  color: #f0e8ed;
+}
+.vault-box p{
+  margin: 0 0 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #7d7480;
+}
+.vault-box input{
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: #060509;
+  color: #e9e2e7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  outline: none;
+  margin-bottom: 14px;
+  transition: border-color .2s;
+}
+.vault-box input:focus{ border-color: #c0000c; }
+.vault-actions{ display: flex; gap: 10px; flex-wrap: wrap; }
+.vault-actions button{
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.05);
+  color: #ddd3d9;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+.vault-actions button:hover{ background: rgba(255,255,255,.12); color:#fff; }
+.vault-actions button.primary{
+  background: #c0000c;
+  border-color: transparent;
+  color: #fff;
+}
+.vault-actions button.primary:hover{ background: #e00010; }
+.vault-note{
+  margin-top: 15px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #5f5560;
+}
+.vault-note b{ color: #9a8f98; font-weight: 600; }
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+main{ position: relative; z-index: 10; }
+.wrap{ max-width: 1080px; margin: 0 auto; padding: 0 28px; }
+section{ position: relative; }
+
+/* ---------- nav ---------- */
+.nav{
+  position: fixed; top: 0; left: 0; right: 0; z-index: 70;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: color-mix(in srgb, rgba(255,255,255,.78), rgba(6,4,8,.72) calc(var(--d1) * 100%));
+  border-bottom: 1px solid var(--line);
+}
+.nav-inner{
+  max-width: 1080px; margin: 0 auto; padding: 14px 28px;
+  display: flex; align-items: center; gap: 34px;
+}
+.brand{
+  display: flex; align-items: center; gap: 9px;
+  font-weight: 800; font-size: 19px; letter-spacing: -.025em;
+  color: var(--fg); text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.brand .dot{
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--acc);
+  animation: dotPulse 3.4s ease-in-out infinite;
+}
+@keyframes dotPulse{
+  0%,100% { transform: scale(1);   opacity: 1; }
+  50%     { transform: scale(.72); opacity: .55; }
+}
+.nav-links{ display: flex; gap: 26px; margin-left: auto; }
+.nav-links a{
+  font-size: 14.5px; color: var(--dim); text-decoration: none;
+  transition: color .2s;
+}
+.nav-links a:hover{ color: var(--fg); }
+
+/* ---------- buttons ---------- */
+.btn{
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 11px 22px; border-radius: 10px;
+  font-size: 14.5px; font-weight: 600; text-decoration: none;
+  border: 1px solid transparent; cursor: pointer;
+  font-family: inherit;
+  transition: transform .15s, background .2s, border-color .2s;
+}
+.btn:active{ transform: scale(.97); }
+.btn-primary{
+  background: var(--acc); color: #fff;
+  box-shadow: 0 8px 24px -10px var(--acc);
+}
+.btn-ghost{
+  background: transparent; color: var(--fg);
+  border-color: var(--line);
+}
+
+/* ---------- hero ---------- */
+.hero{
+  min-height: 100svh;
+  display: flex; align-items: center;
+  padding: 150px 0 90px;
+  text-align: center;
+}
+.hero-inner{ width: 100%; }
+
+.badge{
+  display: inline-block;
+  padding: 7px 16px; border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 12.5px; font-weight: 600;
+  color: var(--dim);
+  letter-spacing: .01em;
+  margin-bottom: 30px;
+}
+
+h1{
+  margin: 0 0 26px;
+  font-size: clamp(2.7rem, 7.4vw, 5.1rem);
+  line-height: 1.02;
+  letter-spacing: -.045em;
+  font-weight: 800;
+}
+
+.sub{
+  margin: 0 auto 40px;
+  max-width: 560px;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+  line-height: 1.6;
+  color: var(--dim);
+}
+
+.cta-row{ display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+.scroll-hint{
+  margin-top: 76px;
+  font-size: 11.5px; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--dim);
+  opacity: .75;
+}
+.scroll-hint::after{
+  content: ""; display: block; width: 1px; height: 44px;
+  margin: 14px auto 0;
+  background: linear-gradient(var(--dim), transparent);
+  animation: hintDrop 2.2s ease-in-out infinite;
+}
+@keyframes hintDrop{
+  0%,100% { opacity: .25; transform: scaleY(.6); transform-origin: top; }
+  50%     { opacity: 1;   transform: scaleY(1);  transform-origin: top; }
+}
+
+/* ---------- logos strip ---------- */
+.logos{ padding: 10px 0 70px; text-align: center; }
+.logos p{
+  font-size: 11.5px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--dim); opacity: .6; margin: 0 0 26px;
+}
+.logo-row{
+  display: flex; gap: 46px; justify-content: center; flex-wrap: wrap;
+  font-weight: 800; font-size: 19px; letter-spacing: -.03em;
+  color: var(--dim); opacity: .5;
+}
+
+/* ---------- stats ---------- */
+.stats{ padding: 70px 0 100px; }
+.stats-grid{
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 18px; border-top: 1px solid var(--line);
+  padding-top: 46px;
+}
+.stat{ text-align: center; }
+.stat b{
+  display: block;
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  letter-spacing: -.04em; font-weight: 800;
+  margin-bottom: 6px;
+}
+.stat span{
+  font-size: 12.5px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--dim);
+}
+
+/* ---------- features ---------- */
+.features{ padding: 40px 0 110px; }
+.sec-head{ text-align: center; margin-bottom: 60px; }
+.sec-head h2{
+  font-size: clamp(1.9rem, 4vw, 2.9rem);
+  letter-spacing: -.035em; margin: 0 0 16px; font-weight: 800;
+}
+.sec-head p{ color: var(--dim); margin: 0; font-size: 1.02rem; }
+
+.cards{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.card{
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 30px 26px;
+  transition: transform .3s, border-color .3s;
+}
+.card:hover{ transform: translateY(-4px); }
+.card .ico{
+  width: 42px; height: 42px; border-radius: 11px;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+  display: grid; place-items: center;
+  margin-bottom: 20px;
+  font-size: 19px;
+}
+.card h3{ margin: 0 0 10px; font-size: 1.08rem; letter-spacing: -.02em; }
+.card p{ margin: 0; color: var(--dim); font-size: .94rem; line-height: 1.62; }
+
+/* ---------- quotes ---------- */
+.quotes{ padding: 40px 0 110px; }
+.q-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.q{
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px; padding: 28px 26px;
+}
+.q p{
+  margin: 0 0 22px; font-size: .98rem; line-height: 1.6;
+  letter-spacing: -.01em;
+}
+.q cite{
+  font-style: normal; font-size: 12.5px;
+  color: var(--dim); letter-spacing: .02em;
+  display: block;
+}
+.q cite b{ display: block; color: var(--fg); font-size: 13.5px; margin-bottom: 3px; }
+
+/* ---------- pricing ---------- */
+.pricing{ padding: 30px 0 120px; }
+.price-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.plan{
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 32px 28px;
+  display: flex; flex-direction: column;
+}
+.plan.featured{ border-color: var(--acc); }
+.plan h3{ margin: 0 0 8px; font-size: 1rem; letter-spacing: -.01em; }
+.plan .amount{
+  font-size: 2.6rem; font-weight: 800; letter-spacing: -.045em;
+  margin: 0 0 4px;
+}
+.plan .amount small{ font-size: .95rem; font-weight: 600; color: var(--dim); letter-spacing: 0; }
+.plan .desc{ color: var(--dim); font-size: .9rem; margin: 0 0 26px; line-height: 1.55; }
+.plan ul{ list-style: none; padding: 0; margin: 0 0 28px; font-size: .9rem; color: var(--dim); }
+.plan li{ padding: 7px 0; border-top: 1px solid var(--line); }
+.plan .btn{ margin-top: auto; width: 100%; }
+
+/* ---------- final ---------- */
+.final{ padding: 130px 0 180px; text-align: center; }
+.final h2{
+  font-size: clamp(2rem, 5.2vw, 3.6rem);
+  letter-spacing: -.045em; margin: 0 0 24px; font-weight: 800;
+  line-height: 1.05;
+}
+.final p{ color: var(--dim); max-width: 500px; margin: 0 auto 40px; line-height: 1.65; }
+
+/* ---------- void ---------- */
+.void{
+  min-height: 130svh;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 12vh;
+  text-align: center;
+}
+.lastwords{
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  font-size: clamp(.95rem, 2vw, 1.15rem);
+  letter-spacing: .06em;
+  color: #8e0b12;
+  text-shadow: 0 0 30px rgba(190,0,14,.55);
+  line-height: 2.1;
+}
+.lastwords .big{
+  display: block;
+  font-size: clamp(1.4rem, 4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: #c2121a;
+}
+body.stared .lastwords{ opacity: 1; }
+
+/* ---------- swap flash ---------- */
+.swap{ display: inline-block; }
+.swap.flash{ animation: swapFlash .3s steps(2) 1; }
+@keyframes swapFlash{
+  0%   { opacity: 0; transform: translateX(-3px) skewX(-4deg); filter: blur(1.5px); }
+  45%  { opacity: 1; transform: translateX(2px)  skewX(2deg);  filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 860px){
+  .nav-links{ display: none; }
+  .stats-grid{ grid-template-columns: repeat(2, 1fr); gap: 34px 18px; }
+  .cards, .q-grid, .price-grid{ grid-template-columns: 1fr; }
+  .hero{ padding-top: 120px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== FX ===================== -->
+<div class="fx" aria-hidden="true">
+  <div class="grain"></div>
+  <div class="scan"></div>
+  <div class="vignette"></div>
+  <div class="blood"></div>
+
+  <div class="face-wrap">
+    <div class="face-breathe">
+      <svg class="face" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="skin" cx="50%" cy="42%" r="60%">
+            <stop offset="0%"   stop-color="#c6b7b0"/>
+            <stop offset="38%"  stop-color="#8a7b76"/>
+            <stop offset="72%"  stop-color="#2b2224"/>
+            <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="hole" cx="50%" cy="50%" r="50%">
+            <stop offset="0%"   stop-color="#000000"/>
+            <stop offset="70%"  stop-color="#050203"/>
+            <stop offset="100%" stop-color="#000000" stop-opacity=".2"/>
+          </radialGradient>
+          <filter id="soft"><feGaussianBlur stdDeviation="3.2"/></filter>
+          <filter id="softer"><feGaussianBlur stdDeviation="6"/></filter>
+        </defs>
+
+        <ellipse cx="150" cy="205" rx="102" ry="150" fill="url(#skin)"/>
+        <ellipse cx="150" cy="150" rx="86" ry="40" fill="#000" opacity=".38" filter="url(#softer)"/>
+        <ellipse cx="112" cy="178" rx="17" ry="25" fill="url(#hole)" filter="url(#soft)"/>
+        <ellipse cx="188" cy="178" rx="17" ry="25" fill="url(#hole)" filter="url(#soft)"/>
+        <path d="M150 195 Q140 240 152 258" stroke="#000" stroke-width="7"
+              fill="none" opacity=".28" filter="url(#soft)" stroke-linecap="round"/>
+        <path d="M126 302 Q150 314 174 302" stroke="#050203" stroke-width="8"
+              fill="none" stroke-linecap="round" filter="url(#soft)"/>
+        <ellipse cx="150" cy="330" rx="60" ry="26" fill="#000" opacity=".35" filter="url(#softer)"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== PRIVATE JUMP VIDEO ===================== -->
+<video id="jumpVideo" playsinline muted preload="auto" loop></video>
+
+<!-- ===================== HIDDEN VAULT ===================== -->
+<div class="vault" id="vault" role="dialog" aria-modal="true" aria-label="Private jump video">
+  <div class="vault-box">
+    <h4>私人突脸视频</h4>
+    <p>只有这个浏览器会看到它。其他人访问同一网站，画面保持原样。</p>
+    <input id="vaultInput" type="text" spellcheck="false"
+           placeholder="https://example.com/scare.mp4">
+    <div class="vault-actions">
+      <button class="primary" id="vaultSave" type="button">保存</button>
+      <button id="vaultPreview" type="button">预览 3 秒</button>
+      <button id="vaultClear" type="button">清除</button>
+      <button id="vaultClose" type="button">关闭</button>
+    </div>
+    <div class="vault-note">
+      支持 <b>mp4 / webm</b> 直链（必须是文件地址，不是网页地址）。<br>
+      自动播放默认<b>静音</b>，这是浏览器的限制。<br>
+      视频会以 <b>object-fit: cover</b> 裁剪并铺满整个屏幕。
+    </div>
+  </div>
+</div>
+
+<!-- ===================== NAV ===================== -->
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top"><span class="dot"></span>Lumen</a>
+    <nav class="nav-links">
+      <a href="#features" class="swap"
+         data-swap='["Product","Product","Product","Product","PRODUCT"]'>Product</a>
+      <a href="#pricing" class="swap"
+         data-swap='["Pricing","Pricing","Pricing","Pricing","PRICING"]'>Pricing</a>
+      <a href="#quotes" class="swap"
+         data-swap='["Customers","Customers","Customers","Them","THE KEPT"]'>Customers</a>
+      <a href="#" class="swap"
+         data-swap='["Docs","Docs","Docs","Help","HELP ME"]'>Docs</a>
+    </nav>
+    <a href="#" class="btn btn-ghost swap"
+       data-swap='["Sign in","Sign in","Sign in","Sign in","STAY IN"]'>Sign in</a>
+  </div>
+</header>
+
+<main>
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero" id="top">
+    <div class="wrap hero-inner">
+      <div class="badge swap"
+           data-swap='[
+             "Trusted by 2,000+ teams worldwide",
+             "Trusted by 2,000+ teams worldwide",
+             "Trusted by 2,000+ teams worldwide",
+             "Trusted by 2,000+ teams. We kept them all.",
+             "THEY ARE STILL HERE"
+           ]'>Trusted by 2,000+ teams worldwide</div>
+
+      <h1>
+        <span class="swap"
+              data-swap='["Work smarter,","Work smarter,","Work quieter,","Work less,","STOP WORKING."]'>Work smarter,</span><br>
+        <span class="swap"
+              data-swap='["not harder.","not harder.","not louder.","not at all.","STOP."]'>not harder.</span>
+      </h1>
+
+      <p class="sub swap"
+         data-swap='[
+           "Lumen brings your team\u2019s work into one calm, focused place.",
+           "Lumen brings your team\u2019s work into one calm, focused place.",
+           "Lumen brings your team\u2019s work into one quiet place.",
+           "Lumen brings your team into one place.",
+           "There is only one place."
+         ]'>Lumen brings your team’s work into one calm, focused place.</p>
+
+      <div class="cta-row">
+        <a href="#" class="btn btn-primary swap"
+           data-swap='["Start free","Start free","Start free","Stay a while","Don\u2019t"]'>Start free</a>
+        <a href="#" class="btn btn-ghost swap"
+           data-swap='["Watch demo","Watch demo","Watch demo","Watch","Watch us"]'>Watch demo</a>
+      </div>
+
+      <div class="scroll-hint swap"
+           data-swap='["Scroll","Scroll","Keep scrolling","Keep going","Don\u2019t stop now"]'>Scroll</div>
+    </div>
+  </section>
+
+  <!-- ===================== LOGOS ===================== -->
+  <section class="logos">
+    <div class="wrap">
+      <p class="swap"
+         data-swap='["Trusted by teams at","Trusted by teams at","Trusted by teams at","Previously trusted by teams at","All of them are still with us"]'>Trusted by teams at</p>
+      <div class="logo-row">
+        <span>Northwind</span>
+        <span>Verta</span>
+        <span>Halcyon</span>
+        <span>Brightloop</span>
+        <span>Meridian</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== STATS ===================== -->
+  <section class="stats">
+    <div class="wrap">
+      <div class="stats-grid">
+        <div class="stat">
+          <b class="swap" data-swap='["99.9%","99.9%","99.9%","100%","100%"]'>99.9%</b>
+          <span>Uptime</span>
+        </div>
+        <div class="stat">
+          <b class="swap" data-swap='["4.8/5","4.8/5","4.8/5","4.8/5","4.8/5"]'>4.8/5</b>
+          <span>Average rating</span>
+        </div>
+        <div class="stat">
+          <b class="swap" data-swap='["2,000+","2,000+","1,998","1,973","0"]'>2,000+</b>
+          <span>Teams onboard</span>
+        </div>
+        <div class="stat">
+          <b class="swap" data-swap='["24/7","24/7","24/7","24/7","ALWAYS"]'>24/7</b>
+          <span>Support</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FEATURES ===================== -->
+  <section class="features" id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="swap"
+            data-swap='[
+              "Everything in one place.",
+              "Everything in one place.",
+              "Everything in one place.",
+              "Everything in one place.",
+              "One place."
+            ]'>Everything in one place.</h2>
+        <p class="swap"
+           data-swap='[
+             "A calm, focused workspace for the whole team.",
+             "A calm, focused workspace for the whole team.",
+             "A quiet workspace for the whole team.",
+             "A workspace for the whole team.",
+             "There is no other place."
+           ]'>A calm, focused workspace for the whole team.</p>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="ico">◈</div>
+          <h3 class="swap"
+              data-swap='["Unified workspace","Unified workspace","Unified workspace","Unified workspace","No exit"]'>Unified workspace</h3>
+          <p class="swap"
+             data-swap='[
+               "Docs, tasks and conversations in a single, tidy surface.",
+               "Docs, tasks and conversations in a single, tidy surface.",
+               "Docs, tasks and conversations in a single surface.",
+               "Docs, tasks and conversations in one surface.",
+               "Docs, tasks and conversations. And nothing that leads out."
+             ]'>Docs, tasks and conversations in a single, tidy surface.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico">⟳</div>
+          <h3 class="swap"
+              data-swap='["Smart automations","Smart automations","Smart automations","Smart automations","It runs itself"]'>Smart automations</h3>
+          <p class="swap"
+             data-swap='[
+               "Let the busywork run itself so your team can think.",
+               "Let the busywork run itself so your team can think.",
+               "Let the busywork run itself.",
+               "Let it run.",
+               "Let it run. You don\u2019t need to decide anything."
+             ]'>Let the busywork run itself so your team can think.</p>
+        </div>
+
+        <div class="card">
+          <div class="ico">▣</div>
+          <h3 class="swap"
+              data-swap='["Enterprise security","Enterprise security","Enterprise security","Enterprise security","Nothing leaves"]'>Enterprise security</h3>
+          <p class="swap"
+             data-swap='[
+               "Your data never leaves the workspace. Ever.",
+               "Your data never leaves the workspace. Ever.",
+               "Your data never leaves the workspace.",
+               "Your data never leaves.",
+               "Your data never leaves. Neither do you."
+             ]'>Your data never leaves the workspace. Ever.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== QUOTES ===================== -->
+  <section class="quotes" id="quotes">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="swap"
+            data-swap='[
+              "Loved by teams everywhere.",
+              "Loved by teams everywhere.",
+              "Loved by teams everywhere.",
+              "Loved by teams. Still here.",
+              "They never logged out."
+            ]'>Loved by teams everywhere.</h2>
+      </div>
+
+      <div class="q-grid">
+        <div class="q">
+          <p class="swap"
+             data-swap='[
+               "\u201cLumen changed how we work. We ship twice as fast and nobody is exhausted.\u201d",
+               "\u201cLumen changed how we work. We ship twice as fast and nobody is exhausted.\u201d",
+               "\u201cLumen changed how we work. We ship twice as fast.\u201d",
+               "\u201cLumen changed how we work. We don\u2019t really stop.\u201d",
+               "\u201cIt changed me. I haven\u2019t been able to log out since.\u201d"
+             ]'>“Lumen changed how we work. We ship twice as fast and nobody is exhausted.”</p>
+          <cite><b class="swap" data-swap='["Maren K.","Maren K.","Maren K.","Maren K.","Maren K."]'>Maren K.</b>
+            <span class="swap"
+                  data-swap='["Head of Operations","Head of Operations","Head of Operations","Still Head of Operations","Still here"]'>Head of Operations</span></cite>
+        </div>
+
+        <div class="q">
+          <p class="swap"
+             data-swap='[
+               "\u201cI honestly don\u2019t know how we lived without it. Onboarding took an afternoon.\u201d",
+               "\u201cI honestly don\u2019t know how we lived without it. Onboarding took an afternoon.\u201d",
+               "\u201cI honestly don\u2019t know how we lived without it.\u201d",
+               "\u201cI don\u2019t remember how we lived without it.\u201d",
+               "\u201cI don\u2019t remember anything before it.\u201d"
+             ]'>“I honestly don’t know how we lived without it. Onboarding took an afternoon.”</p>
+          <cite><b class="swap" data-swap='["Daniel R.","Daniel R.","Daniel R.","Daniel R.","D___l R."]'>Daniel R.</b>
+            <span class="swap"
+                  data-swap='["Product Lead","Product Lead","Product Lead","Product Lead","Product"]'>Product Lead</span></cite>
+        </div>
+
+        <div class="q">
+          <p class="swap"
+             data-swap='[
+               "\u201cThe best tool is the one you forget you\u2019re using. Lumen just disappears.\u201d",
+               "\u201cThe best tool is the one you forget you\u2019re using. Lumen just disappears.\u201d",
+               "\u201cLumen just disappears.\u201d",
+               "\u201cI disappear a little more every day.\u201d",
+               "\u201cPlease. Please look behind you.\u201d"
+             ]'>“The best tool is the one you forget you’re using. Lumen just disappears.”</p>
+          <cite><b class="swap" data-swap='["Priya S.","Priya S.","Priya S.","P___a S.","▚▚▚▚▚"]'>Priya S.</b>
+            <span class="swap"
+                  data-swap='["Design Director","Design Director","Design Director","Design","▚▚▚▚▚▚▚▚"]'>Design Director</span></cite>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PRICING ===================== -->
+  <section class="pricing" id="pricing">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 class="swap"
+            data-swap='[
+              "Simple, honest pricing.",
+              "Simple, honest pricing.",
+              "Simple pricing.",
+              "Pricing.",
+              "There is no price."
+            ]'>Simple, honest pricing.</h2>
+        <p class="swap"
+           data-swap='[
+             "No hidden fees. Cancel whenever you want.",
+             "No hidden fees. Cancel whenever you want.",
+             "No hidden fees.",
+             "No fees.",
+             "You cannot cancel."
+           ]'>No hidden fees. Cancel whenever you want.</p>
+      </div>
+
+      <div class="price-grid">
+        <div class="plan">
+          <h3 class="swap" data-swap='["Free","Free","Free","Free","Free"]'>Free</h3>
+          <div class="amount">$0<small>/mo</small></div>
+          <p class="desc swap"
+             data-swap='["For individuals trying things out.","For individuals trying things out.","For individuals trying things out.","For individuals.","For the first ones."]'>For individuals trying things out.</p>
+          <ul>
+            <li>Up to 5 members</li>
+            <li>Unlimited documents</li>
+            <li>Community support</li>
+          </ul>
+          <a href="#" class="btn btn-ghost">Get started</a>
+        </div>
+
+        <div class="plan featured">
+          <h3 class="swap" data-swap='["Team","Team","Team","Team","Team"]'>Team</h3>
+          <div class="amount">$12<small>/mo</small></div>
+          <p class="desc swap"
+             data-swap='["For growing teams that need everything.","For growing teams that need everything.","For growing teams that need everything.","For growing teams.","For the ones who stayed."]'>For growing teams that need everything.</p>
+          <ul>
+            <li>Unlimited members</li>
+            <li>Smart automations</li>
+            <li>Priority support</li>
+          </ul>
+          <a href="#" class="btn btn-primary swap"
+             data-swap='["Start free trial","Start free trial","Start free trial","Start","Enter"]'>Start free trial</a>
+        </div>
+
+        <div class="plan">
+          <h3 class="swap" data-swap='["Enterprise","Enterprise","Enterprise","Forever","Forever"]'>Enterprise</h3>
+          <div class="amount swap" data-swap='["Custom","Custom","Custom","Free","Free"]'>Custom</div>
+          <p class="desc swap"
+             data-swap='[
+               "Advanced controls, SSO and a dedicated partner.",
+               "Advanced controls, SSO and a dedicated partner.",
+               "Advanced controls and a dedicated partner.",
+               "Advanced controls.",
+               "You are already enrolled."
+             ]'>Advanced controls, SSO and a dedicated partner.</p>
+          <ul>
+            <li>SSO &amp; audit logs</li>
+            <li>Custom retention</li>
+            <li>Dedicated manager</li>
+          </ul>
+          <a href="#" class="btn btn-ghost swap"
+             data-swap='["Contact sales","Contact sales","Contact sales","Contact us","You\u2019re in"]'>Contact sales</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FINAL CTA ===================== -->
+  <section class="final">
+    <div class="wrap">
+      <h2 class="swap"
+          data-swap='[
+            "Ready to get started?",
+            "Ready to get started?",
+            "You should probably stop here.",
+            "Turn back.",
+            "You didn\u2019t turn back."
+          ]'>Ready to get started?</h2>
+      <p class="swap"
+         data-swap='[
+           "Join thousands of teams already working calmer with Lumen.",
+           "Join thousands of teams already working calmer with Lumen.",
+           "Join the teams already here.",
+           "They are already here.",
+           "It\u2019s been waiting for you to scroll this far."
+         ]'>Join thousands of teams already working calmer with Lumen.</p>
+      <a href="#" class="btn btn-primary swap"
+         data-swap='["Create your workspace","Create your workspace","Stay","Stay","Please stay"]'>Create your workspace</a>
+    </div>
+  </section>
+
+  <!-- ===================== VOID ===================== -->
+  <section class="void">
+    <div class="wrap">
+      <div class="lastwords">
+        You scrolled this far.
+        <span class="big">Now look up.</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     0. PRIVATE VIDEO VAULT
+     ============================================================ */
+  var VIDEO_KEY = 'lumen.__private_jump_video__';
+  var videoEl = document.getElementById('jumpVideo');
+
+  function getVideoUrl() {
+    try { return localStorage.getItem(VIDEO_KEY) || ''; }
+    catch (e) { return ''; }
+  }
+
+  function setVideoUrl(url) {
+    try {
+      if (url) localStorage.setItem(VIDEO_KEY, url);
+      else localStorage.removeItem(VIDEO_KEY);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* 播放视频：object-fit: cover 铺满全屏 */
+  function playVideo(url) {
+    if (!videoEl || !url) return;
+
+    clearTimeout(videoEl._hideTimer);
+
+    if (videoEl.dataset.url !== url) {
+      videoEl.dataset.url = url;
+      videoEl.src = url;
+    }
+
+    videoEl.muted = true;
+    videoEl.playsInline = true;
+    try { videoEl.currentTime = 0; } catch (e) {}
+
+    videoEl.classList.add('live');
+
+    var p = videoEl.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () { /* 自动播放被拦截时静默失败 */ });
+    }
+
+    /* 约 3.2 秒后淡出 */
+    videoEl._hideTimer = setTimeout(function () {
+      videoEl.classList.remove('live');
+      setTimeout(function () {
+        try { videoEl.pause(); } catch (e) {}
+      }, 420);
+    }, 3200);
+  }
+
+  /* 视频加载失败：直接隐藏，回退到原来的脸 */
+  if (videoEl) {
+    videoEl.addEventListener('error', function () {
+      videoEl.classList.remove('live');
+    });
+  }
+
+  /* 页面加载时预加载已保存的视频，让突脸瞬间不卡顿 */
+  (function primeVideo() {
+    var url = getVideoUrl();
+    if (url && videoEl) {
+      videoEl.dataset.url = url;
+      videoEl.src = url;
+      try { videoEl.load(); } catch (e) {}
+    }
+  })();
+
+  /* ---------- vault 面板 ---------- */
+  var vault = document.getElementById('vault');
+  var vaultInput = document.getElementById('vaultInput');
+  var brand = document.querySelector('.brand');
+
+  function openVault() {
+    if (!vault) return;
+    vaultInput.value = getVideoUrl();
+    vault.classList.add('open');
+  }
+  function closeVault() {
+    if (vault) vault.classList.remove('open');
+  }
+
+  /* 入口一：连点 logo 5 次（2 秒内） */
+  if (brand) {
+    var tapTimes = [];
+    brand.addEventListener('click', function (e) {
+      e.preventDefault();
+      var now = Date.now();
+      tapTimes.push(now);
+      tapTimes = tapTimes.filter(function (t) { return now - t < 2000; });
+      if (tapTimes.length >= 5) {
+        tapTimes = [];
+        openVault();
+      }
+    });
+  }
+
+  /* 入口二：访问 ?vault=1 */
+  try {
+    if (new URLSearchParams(window.location.search).get('vault') === '1') {
+      openVault();
+    }
+  } catch (e) {}
+
+  if (vault) {
+    document.getElementById('vaultSave').addEventListener('click', function () {
+      var url = vaultInput.value.trim();
+      setVideoUrl(url);
+      if (url && videoEl) {
+        videoEl.dataset.url = url;
+        videoEl.src = url;
+        try { videoEl.load(); } catch (e) {}
+      }
+      closeVault();
+    });
+
+    document.getElementById('vaultPreview').addEventListener('click', function () {
+      var url = vaultInput.value.trim();
+      if (url) playVideo(url);
+    });
+
+    document.getElementById('vaultClear').addEventListener('click', function () {
+      setVideoUrl('');
+      vaultInput.value = '';
+      if (videoEl) {
+        videoEl.classList.remove('live');
+        videoEl.removeAttribute('src');
+        videoEl.dataset.url = '';
+        try { videoEl.load(); } catch (e) {}
+      }
+    });
+
+    document.getElementById('vaultClose').addEventListener('click', closeVault);
+
+    /* 点击遮罩关闭 */
+    vault.addEventListener('click', function (e) {
+      if (e.target === vault) closeVault();
+    });
+
+    /* Esc 关闭 */
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeVault();
+    });
+  }
+
+  /* ============================================================
+     1. SCROLL-DRIVEN HORROR
+     ============================================================ */
+  var root = document.documentElement;
+
+  var swapEls = Array.prototype.map.call(
+    document.querySelectorAll('[data-swap]'),
+    function (el) {
+      var texts;
+      try { texts = JSON.parse(el.getAttribute('data-swap')); }
+      catch (e) { texts = [el.textContent]; }
+      if (!Array.isArray(texts) || !texts.length) texts = [el.textContent];
+      return { el: el, texts: texts, cur: 0 };
+    }
+  );
+
+  function stageOf(p) {
+    if (p > 0.78) return 4;
+    if (p > 0.58) return 3;
+    if (p > 0.38) return 2;
+    if (p > 0.17) return 1;
+    return 0;
+  }
+
+  var ticking = false;
+  var lastP = -1;
+  var struck = false;
+
+  function update() {
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+
+    var q = Math.round(p * 400) / 400;
+    if (q === lastP) return;
+    lastP = q;
+
+    root.style.setProperty('--p', q);
+
+    var stage = stageOf(q);
+    for (var i = 0; i < swapEls.length; i++) {
+      var s = swapEls[i];
+      var idx = Math.min(stage, s.texts.length - 1);
+      if (idx !== s.cur) {
+        s.cur = idx;
+        s.el.textContent = s.texts[idx];
+        s.el.classList.remove('flash');
+        void s.el.offsetWidth;
+        s.el.classList.add('flash');
+      }
+    }
+
+    var f = Math.min(1, Math.max(0, (q - 0.56) / 0.40));
+    root.style.setProperty('--fo', (f * f * 0.95).toFixed(3));
+    root.style.setProperty('--fs', (0.45 + f * f * 1.35).toFixed(3));
+
+    if (q > 0.962 && !struck) {
+      struck = true;
+      strike();
+    }
+  }
+
+  function strike() {
+    document.body.classList.add('strike');
+
+    /* —— 突脸最大的一瞬间：如果设置了私人视频，就用它盖住一切 —— */
+    playVideo(getVideoUrl());
+
+    setTimeout(function () {
+      document.body.classList.remove('strike');
+      document.body.classList.add('stared');
+    }, 850);
+  }
+
+  window.addEventListener('scroll', function () {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(function () {
+        update();
+        ticking = false;
+      });
+    }
+  }, { passive: true });
+
+  window.addEventListener('resize', function () { lastP = -1; update(); });
+
+  setInterval(function () {
+    if (lastP > 0.55 && Math.random() < 0.34) {
+      document.body.classList.add('glitch');
+      setTimeout(function () {
+        document.body.classList.remove('glitch');
+      }, 90 + Math.random() * 200);
+    }
+  }, 620);
+
+  update();
+})();
+</script>
+</body>
+</html>
