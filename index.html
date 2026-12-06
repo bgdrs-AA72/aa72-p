@@ -1,17 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Lumen — Work, illuminated.</title>
+<title>Lumen — 让工作被照亮。</title>
+<!--
+  ============================================================
+  突脸视频设置（只有你自己能设置，别人看不到）
+  ------------------------------------------------------------
+  方法一：按 Ctrl / ⌘ + Shift + V 打开设置面板，粘贴视频地址
+  方法二：在网址后加  #v=https://你的视频地址.mp4  打开一次即可
+          设置完后地址栏会自动清理，别人复制链接也看不到视频
+  视频只保存在你自己浏览器的 localStorage 里，
+  不会写进页面代码，其他访客打开时只会看到原本的 SVG 脸。
+  ============================================================
+-->
 <style>
 /* ============================================================
    TOKENS  (everything is driven by --p, the scroll progress)
    ============================================================ */
 :root{
   --p: 0;
+
   --d1: clamp(0, calc(var(--p) * 1.6), 1);
   --d2: clamp(0, calc(var(--p) * 2.6 - 1.6), 1);
+
   --fo: 0;
   --fs: 0.5;
 
@@ -24,13 +37,15 @@
 }
 
 *,*::before,*::after{ box-sizing: border-box; }
+
 html{ scroll-behavior: smooth; }
 
 body{
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   transition: background-color .12s linear;
@@ -86,7 +101,7 @@ body{
   mix-blend-mode: screen;
 }
 
-/* ---------- the face ---------- */
+/* ---------- SVG 脸（没有设置视频时的兜底） ---------- */
 .face-wrap{
   position: fixed; left: 50%; top: 50%;
   width: min(76vmin, 680px);
@@ -107,7 +122,45 @@ body{
 }
 .face{ width: 100%; height: 100%; display: block; filter: blur(1.1px); }
 
-/* ---------- jumpscare ---------- */
+/* ---------- 突脸视频（全屏裁剪） ---------- */
+#faceVideo{
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 86;
+  opacity: 0;
+  pointer-events: none;
+  background: #000;
+  transition: opacity .18s linear;
+}
+body.strike #faceVideo,
+body.stared #faceVideo{
+  opacity: 1;
+}
+body.strike #faceVideo{
+  animation: vidQuake .05s steps(2) infinite;
+  filter: contrast(1.55) brightness(1.12) saturate(1.35);
+}
+@keyframes vidQuake{
+  0%   { transform: scale(1.05) translate(0,0); }
+  50%  { transform: scale(1.07) translate(-9px, 6px); }
+  100% { transform: scale(1.06) translate(8px, -7px); }
+}
+body.stared #faceVideo{
+  animation: vidBreathe 7s ease-in-out infinite;
+  filter: contrast(1.18) saturate(1.1);
+}
+@keyframes vidBreathe{
+  0%,100%{ transform: scale(1.02); }
+  50%    { transform: scale(1.08); }
+}
+/* 有视频时，突脸阶段隐藏 SVG 脸 */
+body.strike.has-video .face-wrap{ opacity: 0 !important; }
+
+/* ---------- 突脸震动 + 红闪 ---------- */
 body.strike{ animation: quake .055s steps(2) infinite; }
 @keyframes quake{
   0%   { transform: translate(0,0) }
@@ -121,8 +174,13 @@ body.strike .face-wrap{
 body.strike .face{ filter: blur(0) contrast(1.55) brightness(1.25); }
 body.strike::after{
   content: ""; position: fixed; inset: 0; z-index: 999;
-  background: #c0000c; opacity: .38;
+  background: #b3000b; opacity: .85;
   mix-blend-mode: screen; pointer-events: none;
+  animation: flashRed .5s ease-out forwards;
+}
+@keyframes flashRed{
+  0%   { opacity: .85; }
+  100% { opacity: 0; }
 }
 
 /* ---------- jitter glitch ---------- */
@@ -132,107 +190,6 @@ body.glitch main{ animation: jitter .1s steps(2) infinite; }
   50%  { transform: translate(-3px, 1px); }
   100% { transform: translate(2px, -2px); }
 }
-
-/* ============================================================
-   PRIVATE JUMP VIDEO  (only shows if you configured one)
-   ============================================================ */
-#jumpVideo{
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;          /* 最大化裁剪，塞满整个屏幕 */
-  object-position: center;
-  background: #000;
-  z-index: 4000;              /* 盖住一切，包括红色闪光和脸 */
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity .3s ease, visibility 0s linear .3s;
-  will-change: opacity;
-}
-#jumpVideo.live{
-  visibility: visible;
-  opacity: 1;
-  transition: opacity .3s ease;
-}
-
-/* ============================================================
-   HIDDEN VAULT PANEL (owner-only configuration)
-   ============================================================ */
-.vault{
-  position: fixed; inset: 0;
-  z-index: 3000;
-  display: none;
-  place-items: center;
-  padding: 24px;
-  background: rgba(0,0,0,.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.vault.open{ display: grid; }
-.vault-box{
-  width: min(540px, 100%);
-  background: #0c0a0f;
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: 14px;
-  padding: 26px 26px 22px;
-  box-shadow: 0 50px 140px -30px #000;
-  color: #ddd3d9;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-.vault-box h4{
-  margin: 0 0 7px;
-  font-size: 15px;
-  letter-spacing: -.01em;
-  color: #f0e8ed;
-}
-.vault-box p{
-  margin: 0 0 18px;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #7d7480;
-}
-.vault-box input{
-  width: 100%;
-  padding: 12px 13px;
-  border-radius: 9px;
-  border: 1px solid rgba(255,255,255,.12);
-  background: #060509;
-  color: #e9e2e7;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  outline: none;
-  margin-bottom: 14px;
-  transition: border-color .2s;
-}
-.vault-box input:focus{ border-color: #c0000c; }
-.vault-actions{ display: flex; gap: 10px; flex-wrap: wrap; }
-.vault-actions button{
-  font-family: inherit;
-  font-size: 12.5px;
-  padding: 9px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,.12);
-  background: rgba(255,255,255,.05);
-  color: #ddd3d9;
-  cursor: pointer;
-  transition: background .2s, color .2s;
-}
-.vault-actions button:hover{ background: rgba(255,255,255,.12); color:#fff; }
-.vault-actions button.primary{
-  background: #c0000c;
-  border-color: transparent;
-  color: #fff;
-}
-.vault-actions button.primary:hover{ background: #e00010; }
-.vault-note{
-  margin-top: 15px;
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: #5f5560;
-}
-.vault-note b{ color: #9a8f98; font-weight: 600; }
 
 /* ============================================================
    LAYOUT
@@ -257,9 +214,6 @@ section{ position: relative; }
   display: flex; align-items: center; gap: 9px;
   font-weight: 800; font-size: 19px; letter-spacing: -.025em;
   color: var(--fg); text-decoration: none;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
 }
 .brand .dot{
   width: 11px; height: 11px; border-radius: 50%;
@@ -319,8 +273,8 @@ section{ position: relative; }
 h1{
   margin: 0 0 26px;
   font-size: clamp(2.7rem, 7.4vw, 5.1rem);
-  line-height: 1.02;
-  letter-spacing: -.045em;
+  line-height: 1.06;
+  letter-spacing: -.04em;
   font-weight: 800;
 }
 
@@ -328,7 +282,7 @@ h1{
   margin: 0 auto 40px;
   max-width: 560px;
   font-size: clamp(1rem, 1.6vw, 1.15rem);
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--dim);
 }
 
@@ -337,7 +291,7 @@ h1{
 .scroll-hint{
   margin-top: 76px;
   font-size: 11.5px; letter-spacing: .22em;
-  text-transform: uppercase; color: var(--dim);
+  color: var(--dim);
   opacity: .75;
 }
 .scroll-hint::after{
@@ -352,9 +306,12 @@ h1{
 }
 
 /* ---------- logos strip ---------- */
-.logos{ padding: 10px 0 70px; text-align: center; }
+.logos{
+  padding: 10px 0 70px;
+  text-align: center;
+}
 .logos p{
-  font-size: 11.5px; letter-spacing: .2em; text-transform: uppercase;
+  font-size: 11.5px; letter-spacing: .2em;
   color: var(--dim); opacity: .6; margin: 0 0 26px;
 }
 .logo-row{
@@ -379,7 +336,7 @@ h1{
 }
 .stat span{
   font-size: 12.5px; letter-spacing: .1em;
-  text-transform: uppercase; color: var(--dim);
+  color: var(--dim);
 }
 
 /* ---------- features ---------- */
@@ -408,7 +365,7 @@ h1{
   font-size: 19px;
 }
 .card h3{ margin: 0 0 10px; font-size: 1.08rem; letter-spacing: -.02em; }
-.card p{ margin: 0; color: var(--dim); font-size: .94rem; line-height: 1.62; }
+.card p{ margin: 0; color: var(--dim); font-size: .94rem; line-height: 1.72; }
 
 /* ---------- quotes ---------- */
 .quotes{ padding: 40px 0 110px; }
@@ -419,8 +376,8 @@ h1{
   border-radius: 16px; padding: 28px 26px;
 }
 .q p{
-  margin: 0 0 22px; font-size: .98rem; line-height: 1.6;
-  letter-spacing: -.01em;
+  margin: 0 0 22px; font-size: .98rem; line-height: 1.72;
+  letter-spacing: -.005em;
 }
 .q cite{
   font-style: normal; font-size: 12.5px;
@@ -446,19 +403,22 @@ h1{
   margin: 0 0 4px;
 }
 .plan .amount small{ font-size: .95rem; font-weight: 600; color: var(--dim); letter-spacing: 0; }
-.plan .desc{ color: var(--dim); font-size: .9rem; margin: 0 0 26px; line-height: 1.55; }
+.plan .desc{ color: var(--dim); font-size: .9rem; margin: 0 0 26px; line-height: 1.65; }
 .plan ul{ list-style: none; padding: 0; margin: 0 0 28px; font-size: .9rem; color: var(--dim); }
 .plan li{ padding: 7px 0; border-top: 1px solid var(--line); }
 .plan .btn{ margin-top: auto; width: 100%; }
 
 /* ---------- final ---------- */
-.final{ padding: 130px 0 180px; text-align: center; }
+.final{
+  padding: 130px 0 180px;
+  text-align: center;
+}
 .final h2{
   font-size: clamp(2rem, 5.2vw, 3.6rem);
-  letter-spacing: -.045em; margin: 0 0 24px; font-weight: 800;
-  line-height: 1.05;
+  letter-spacing: -.04em; margin: 0 0 24px; font-weight: 800;
+  line-height: 1.1;
 }
-.final p{ color: var(--dim); max-width: 500px; margin: 0 auto 40px; line-height: 1.65; }
+.final p{ color: var(--dim); max-width: 500px; margin: 0 auto 40px; line-height: 1.75; }
 
 /* ---------- void ---------- */
 .void{
@@ -492,6 +452,74 @@ body.stared .lastwords{ opacity: 1; }
   0%   { opacity: 0; transform: translateX(-3px) skewX(-4deg); filter: blur(1.5px); }
   45%  { opacity: 1; transform: translateX(2px)  skewX(2deg);  filter: blur(0); }
   100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* ============================================================
+   设置面板（只有按快捷键才会出现）
+   ============================================================ */
+.setup{
+  position: fixed; inset: 0; z-index: 300;
+  display: none;
+  align-items: center; justify-content: center;
+  background: rgba(4,4,8,.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 24px;
+}
+.setup.open{ display: flex; }
+.setup-box{
+  width: min(480px, 100%);
+  background: #0d0c12;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 16px;
+  padding: 28px;
+  color: #eee;
+  box-shadow: 0 30px 80px -20px #000;
+}
+.setup-box h3{
+  margin: 0 0 8px; font-size: 17px; letter-spacing: -.01em;
+}
+.setup-box .hint{
+  margin: 0 0 22px; font-size: 12.5px; line-height: 1.7;
+  color: rgba(255,255,255,.45);
+}
+.field{ display: block; margin-bottom: 16px; }
+.field span{
+  display: block; font-size: 11px; letter-spacing: .14em;
+  color: rgba(255,255,255,.4);
+  margin-bottom: 8px;
+}
+.field input{
+  width: 100%; padding: 11px 13px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 9px;
+  color: #fff; font-size: 13.5px; font-family: inherit;
+  outline: none;
+}
+.field input:focus{ border-color: rgba(255,255,255,.35); }
+.check{
+  display: flex; align-items: center; gap: 9px;
+  font-size: 13px; color: rgba(255,255,255,.6);
+  margin-bottom: 24px; cursor: pointer;
+}
+.check input{ accent-color: #c00; }
+.actions{ display: flex; gap: 9px; }
+.actions button{
+  flex: 1; padding: 10px 14px; border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.14);
+  background: transparent; color: rgba(255,255,255,.8);
+  font-family: inherit; font-size: 13px; cursor: pointer;
+  transition: background .2s;
+}
+.actions button:hover{ background: rgba(255,255,255,.08); }
+.actions button.primary{
+  background: #b3000b; border-color: #b3000b; color: #fff;
+}
+.actions button.primary:hover{ background: #d0000d; }
+.tip{
+  margin: 20px 0 0; font-size: 11.5px; color: rgba(255,255,255,.3);
+  text-align: center; letter-spacing: .02em;
 }
 
 /* ---------- responsive ---------- */
@@ -545,27 +573,31 @@ body.stared .lastwords{ opacity: 1; }
   </div>
 </div>
 
-<!-- ===================== PRIVATE JUMP VIDEO ===================== -->
-<video id="jumpVideo" playsinline muted preload="auto" loop></video>
+<!-- ===================== 突脸视频层 ===================== -->
+<video id="faceVideo" playsinline muted loop preload="auto"></video>
 
-<!-- ===================== HIDDEN VAULT ===================== -->
-<div class="vault" id="vault" role="dialog" aria-modal="true" aria-label="Private jump video">
-  <div class="vault-box">
-    <h4>私人突脸视频</h4>
-    <p>只有这个浏览器会看到它。其他人访问同一网站，画面保持原样。</p>
-    <input id="vaultInput" type="text" spellcheck="false"
-           placeholder="https://example.com/scare.mp4">
-    <div class="vault-actions">
-      <button class="primary" id="vaultSave" type="button">保存</button>
-      <button id="vaultPreview" type="button">预览 3 秒</button>
-      <button id="vaultClear" type="button">清除</button>
-      <button id="vaultClose" type="button">关闭</button>
+<!-- ===================== 设置面板 ===================== -->
+<div id="setup" class="setup" aria-hidden="true">
+  <div class="setup-box">
+    <h3>突脸视频设置</h3>
+    <p class="hint">
+      这个设置只保存在你自己的浏览器里。其他人打开这个页面看不到视频，
+      也看不到这个面板——他们只会看到原本的 SVG 脸。
+    </p>
+    <label class="field">
+      <span>视频地址（mp4 / webm / m3u8）</span>
+      <input id="videoUrl" type="url" placeholder="https://example.com/face.mp4" spellcheck="false">
+    </label>
+    <label class="check">
+      <input id="videoSound" type="checkbox">
+      <span>带声音播放（部分浏览器会自动拦截）</span>
+    </label>
+    <div class="actions">
+      <button id="saveVideo" class="primary">保存</button>
+      <button id="clearVideo">清除</button>
+      <button id="closeSetup">关闭</button>
     </div>
-    <div class="vault-note">
-      支持 <b>mp4 / webm</b> 直链（必须是文件地址，不是网页地址）。<br>
-      自动播放默认<b>静音</b>，这是浏览器的限制。<br>
-      视频会以 <b>object-fit: cover</b> 裁剪并铺满整个屏幕。
-    </div>
+    <p class="tip">快捷键 Ctrl / ⌘ + Shift + V 可再次打开</p>
   </div>
 </div>
 
@@ -575,16 +607,16 @@ body.stared .lastwords{ opacity: 1; }
     <a class="brand" href="#top"><span class="dot"></span>Lumen</a>
     <nav class="nav-links">
       <a href="#features" class="swap"
-         data-swap='["Product","Product","Product","Product","PRODUCT"]'>Product</a>
+         data-swap='["产品","产品","产品","产品","他们"]'>产品</a>
       <a href="#pricing" class="swap"
-         data-swap='["Pricing","Pricing","Pricing","Pricing","PRICING"]'>Pricing</a>
+         data-swap='["价格","价格","价格","价格","价格"]'>价格</a>
       <a href="#quotes" class="swap"
-         data-swap='["Customers","Customers","Customers","Them","THE KEPT"]'>Customers</a>
+         data-swap='["客户","客户","客户","他们","被留下的人"]'>客户</a>
       <a href="#" class="swap"
-         data-swap='["Docs","Docs","Docs","Help","HELP ME"]'>Docs</a>
+         data-swap='["文档","文档","文档","帮助","救救我"]'>文档</a>
     </nav>
     <a href="#" class="btn btn-ghost swap"
-       data-swap='["Sign in","Sign in","Sign in","Sign in","STAY IN"]'>Sign in</a>
+       data-swap='["登录","登录","登录","登录","留下"]'>登录</a>
   </div>
 </header>
 
@@ -595,38 +627,38 @@ body.stared .lastwords{ opacity: 1; }
     <div class="wrap hero-inner">
       <div class="badge swap"
            data-swap='[
-             "Trusted by 2,000+ teams worldwide",
-             "Trusted by 2,000+ teams worldwide",
-             "Trusted by 2,000+ teams worldwide",
-             "Trusted by 2,000+ teams. We kept them all.",
-             "THEY ARE STILL HERE"
-           ]'>Trusted by 2,000+ teams worldwide</div>
+             "全球 2,000+ 团队信赖",
+             "全球 2,000+ 团队信赖",
+             "全球 2,000+ 团队信赖",
+             "全球 2,000+ 团队。他们都还在。",
+             "他们仍然在这里"
+           ]'>全球 2,000+ 团队信赖</div>
 
       <h1>
         <span class="swap"
-              data-swap='["Work smarter,","Work smarter,","Work quieter,","Work less,","STOP WORKING."]'>Work smarter,</span><br>
+              data-swap='["工作更聪明，","工作更聪明，","工作更安静，","工作更少，","停止工作。"]'>工作更聪明，</span><br>
         <span class="swap"
-              data-swap='["not harder.","not harder.","not louder.","not at all.","STOP."]'>not harder.</span>
+              data-swap='["而不是更辛苦。","而不是更辛苦。","而不是更吵闹。","根本不用工作。","停下来。"]'>而不是更辛苦。</span>
       </h1>
 
       <p class="sub swap"
          data-swap='[
-           "Lumen brings your team\u2019s work into one calm, focused place.",
-           "Lumen brings your team\u2019s work into one calm, focused place.",
-           "Lumen brings your team\u2019s work into one quiet place.",
-           "Lumen brings your team into one place.",
-           "There is only one place."
-         ]'>Lumen brings your team’s work into one calm, focused place.</p>
+           "Lumen 把团队的工作汇聚到一个平静、专注的地方。",
+           "Lumen 把团队的工作汇聚到一个平静、专注的地方。",
+           "Lumen 把团队的工作汇聚到一个安静的地方。",
+           "Lumen 把团队汇聚到一个地方。",
+           "只有一个地方。"
+         ]'>Lumen 把团队的工作汇聚到一个平静、专注的地方。</p>
 
       <div class="cta-row">
         <a href="#" class="btn btn-primary swap"
-           data-swap='["Start free","Start free","Start free","Stay a while","Don\u2019t"]'>Start free</a>
+           data-swap='["免费开始","免费开始","免费开始","待一会儿","不要"]'>免费开始</a>
         <a href="#" class="btn btn-ghost swap"
-           data-swap='["Watch demo","Watch demo","Watch demo","Watch","Watch us"]'>Watch demo</a>
+           data-swap='["观看演示","观看演示","观看演示","看着","看着我们"]'>观看演示</a>
       </div>
 
       <div class="scroll-hint swap"
-           data-swap='["Scroll","Scroll","Keep scrolling","Keep going","Don\u2019t stop now"]'>Scroll</div>
+           data-swap='["向下滚动","向下滚动","继续滚","继续","别停"]'>向下滚动</div>
     </div>
   </section>
 
@@ -634,7 +666,13 @@ body.stared .lastwords{ opacity: 1; }
   <section class="logos">
     <div class="wrap">
       <p class="swap"
-         data-swap='["Trusted by teams at","Trusted by teams at","Trusted by teams at","Previously trusted by teams at","All of them are still with us"]'>Trusted by teams at</p>
+         data-swap='[
+           "以下团队正在使用",
+           "以下团队正在使用",
+           "以下团队正在使用",
+           "曾经使用 Lumen 的团队：",
+           "他们全都还在"
+         ]'>以下团队正在使用</p>
       <div class="logo-row">
         <span>Northwind</span>
         <span>Verta</span>
@@ -651,19 +689,19 @@ body.stared .lastwords{ opacity: 1; }
       <div class="stats-grid">
         <div class="stat">
           <b class="swap" data-swap='["99.9%","99.9%","99.9%","100%","100%"]'>99.9%</b>
-          <span>Uptime</span>
+          <span>正常运行时间</span>
         </div>
         <div class="stat">
           <b class="swap" data-swap='["4.8/5","4.8/5","4.8/5","4.8/5","4.8/5"]'>4.8/5</b>
-          <span>Average rating</span>
+          <span>平均评分</span>
         </div>
         <div class="stat">
           <b class="swap" data-swap='["2,000+","2,000+","1,998","1,973","0"]'>2,000+</b>
-          <span>Teams onboard</span>
+          <span>入驻团队</span>
         </div>
         <div class="stat">
-          <b class="swap" data-swap='["24/7","24/7","24/7","24/7","ALWAYS"]'>24/7</b>
-          <span>Support</span>
+          <b class="swap" data-swap='["24/7","24/7","24/7","24/7","永远"]'>24/7</b>
+          <span>支持</span>
         </div>
       </div>
     </div>
@@ -675,63 +713,63 @@ body.stared .lastwords{ opacity: 1; }
       <div class="sec-head">
         <h2 class="swap"
             data-swap='[
-              "Everything in one place.",
-              "Everything in one place.",
-              "Everything in one place.",
-              "Everything in one place.",
-              "One place."
-            ]'>Everything in one place.</h2>
+              "一切都在一个地方。",
+              "一切都在一个地方。",
+              "一切都在一个地方。",
+              "一切都在一个地方。",
+              "只有一个地方。"
+            ]'>一切都在一个地方。</h2>
         <p class="swap"
            data-swap='[
-             "A calm, focused workspace for the whole team.",
-             "A calm, focused workspace for the whole team.",
-             "A quiet workspace for the whole team.",
-             "A workspace for the whole team.",
-             "There is no other place."
-           ]'>A calm, focused workspace for the whole team.</p>
+             "为整个团队打造的平静、专注的工作空间。",
+             "为整个团队打造的平静、专注的工作空间。",
+             "为整个团队打造的安静工作空间。",
+             "为整个团队打造的工作空间。",
+             "没有别的地方。"
+           ]'>为整个团队打造的平静、专注的工作空间。</p>
       </div>
 
       <div class="cards">
         <div class="card">
           <div class="ico">◈</div>
           <h3 class="swap"
-              data-swap='["Unified workspace","Unified workspace","Unified workspace","Unified workspace","No exit"]'>Unified workspace</h3>
+              data-swap='["统一工作区","统一工作区","统一工作区","统一工作区","没有出口"]'>统一工作区</h3>
           <p class="swap"
              data-swap='[
-               "Docs, tasks and conversations in a single, tidy surface.",
-               "Docs, tasks and conversations in a single, tidy surface.",
-               "Docs, tasks and conversations in a single surface.",
-               "Docs, tasks and conversations in one surface.",
-               "Docs, tasks and conversations. And nothing that leads out."
-             ]'>Docs, tasks and conversations in a single, tidy surface.</p>
+               "文档、任务和对话，都整理在一个整洁的界面里。",
+               "文档、任务和对话，都整理在一个整洁的界面里。",
+               "文档、任务和对话，都在一个界面里。",
+               "文档、任务和对话，都在一个界面里。",
+               "文档、任务和对话。没有任何通向外面的大门。"
+             ]'>文档、任务和对话，都整理在一个整洁的界面里。</p>
         </div>
 
         <div class="card">
           <div class="ico">⟳</div>
           <h3 class="swap"
-              data-swap='["Smart automations","Smart automations","Smart automations","Smart automations","It runs itself"]'>Smart automations</h3>
+              data-swap='["智能自动化","智能自动化","智能自动化","智能自动化","它自己运转"]'>智能自动化</h3>
           <p class="swap"
              data-swap='[
-               "Let the busywork run itself so your team can think.",
-               "Let the busywork run itself so your team can think.",
-               "Let the busywork run itself.",
-               "Let it run.",
-               "Let it run. You don\u2019t need to decide anything."
-             ]'>Let the busywork run itself so your team can think.</p>
+               "让琐事自己运转，团队才能专心思考。",
+               "让琐事自己运转，团队才能专心思考。",
+               "让琐事自己运转。",
+               "让它运转。",
+               "让它运转。你不需要再决定任何事。"
+             ]'>让琐事自己运转，团队才能专心思考。</p>
         </div>
 
         <div class="card">
           <div class="ico">▣</div>
           <h3 class="swap"
-              data-swap='["Enterprise security","Enterprise security","Enterprise security","Enterprise security","Nothing leaves"]'>Enterprise security</h3>
+              data-swap='["企业级安全","企业级安全","企业级安全","企业级安全","什么都出不去"]'>企业级安全</h3>
           <p class="swap"
              data-swap='[
-               "Your data never leaves the workspace. Ever.",
-               "Your data never leaves the workspace. Ever.",
-               "Your data never leaves the workspace.",
-               "Your data never leaves.",
-               "Your data never leaves. Neither do you."
-             ]'>Your data never leaves the workspace. Ever.</p>
+               "你的数据永远不会离开这个工作区。永远。",
+               "你的数据永远不会离开这个工作区。永远。",
+               "你的数据永远不会离开这个工作区。",
+               "你的数据永远不会离开。",
+               "你的数据永远不会离开。你也是。"
+             ]'>你的数据永远不会离开这个工作区。永远。</p>
         </div>
       </div>
     </div>
@@ -743,55 +781,55 @@ body.stared .lastwords{ opacity: 1; }
       <div class="sec-head">
         <h2 class="swap"
             data-swap='[
-              "Loved by teams everywhere.",
-              "Loved by teams everywhere.",
-              "Loved by teams everywhere.",
-              "Loved by teams. Still here.",
-              "They never logged out."
-            ]'>Loved by teams everywhere.</h2>
+              "深受全球团队喜爱。",
+              "深受全球团队喜爱。",
+              "深受全球团队喜爱。",
+              "深受团队喜爱。他们还在。",
+              "他们再也没有登出过。"
+            ]'>深受全球团队喜爱。</h2>
       </div>
 
       <div class="q-grid">
         <div class="q">
           <p class="swap"
              data-swap='[
-               "\u201cLumen changed how we work. We ship twice as fast and nobody is exhausted.\u201d",
-               "\u201cLumen changed how we work. We ship twice as fast and nobody is exhausted.\u201d",
-               "\u201cLumen changed how we work. We ship twice as fast.\u201d",
-               "\u201cLumen changed how we work. We don\u2019t really stop.\u201d",
-               "\u201cIt changed me. I haven\u2019t been able to log out since.\u201d"
-             ]'>“Lumen changed how we work. We ship twice as fast and nobody is exhausted.”</p>
-          <cite><b class="swap" data-swap='["Maren K.","Maren K.","Maren K.","Maren K.","Maren K."]'>Maren K.</b>
+               "“Lumen 改变了我们的工作方式。交付速度快了一倍，也没人再精疲力尽。”",
+               "“Lumen 改变了我们的工作方式。交付速度快了一倍，也没人再精疲力尽。”",
+               "“Lumen 改变了我们的工作方式。交付速度快了一倍。”",
+               "“Lumen 改变了我们的工作方式。我们根本停不下来。”",
+               "“它改变了我。从那天起，我就再也登出不了。”"
+             ]'>“Lumen 改变了我们的工作方式。交付速度快了一倍，也没人再精疲力尽。”</p>
+          <cite><b class="swap" data-swap='["玛伦·K","玛伦·K","玛伦·K","玛伦·K","玛伦·K"]'>玛伦·K</b>
             <span class="swap"
-                  data-swap='["Head of Operations","Head of Operations","Head of Operations","Still Head of Operations","Still here"]'>Head of Operations</span></cite>
+                  data-swap='["运营主管","运营主管","运营主管","仍是运营主管","仍在这里"]'>运营主管</span></cite>
         </div>
 
         <div class="q">
           <p class="swap"
              data-swap='[
-               "\u201cI honestly don\u2019t know how we lived without it. Onboarding took an afternoon.\u201d",
-               "\u201cI honestly don\u2019t know how we lived without it. Onboarding took an afternoon.\u201d",
-               "\u201cI honestly don\u2019t know how we lived without it.\u201d",
-               "\u201cI don\u2019t remember how we lived without it.\u201d",
-               "\u201cI don\u2019t remember anything before it.\u201d"
-             ]'>“I honestly don’t know how we lived without it. Onboarding took an afternoon.”</p>
-          <cite><b class="swap" data-swap='["Daniel R.","Daniel R.","Daniel R.","Daniel R.","D___l R."]'>Daniel R.</b>
+               "“说实话，我不知道没有它我们以前是怎么活的。上手只花了一个下午。”",
+               "“说实话，我不知道没有它我们以前是怎么活的。上手只花了一个下午。”",
+               "“说实话，我不知道没有它以前是怎么活的。”",
+               "“我不记得没有它以前是怎么活的。”",
+               "“我不记得它出现之前的任何事。”"
+             ]'>“说实话，我不知道没有它我们以前是怎么活的。上手只花了一个下午。”</p>
+          <cite><b class="swap" data-swap='["丹尼尔·R","丹尼尔·R","丹尼尔·R","丹尼尔·R","丹___尔·R"]'>丹尼尔·R</b>
             <span class="swap"
-                  data-swap='["Product Lead","Product Lead","Product Lead","Product Lead","Product"]'>Product Lead</span></cite>
+                  data-swap='["产品负责人","产品负责人","产品负责人","产品负责人","产品"]'>产品负责人</span></cite>
         </div>
 
         <div class="q">
           <p class="swap"
              data-swap='[
-               "\u201cThe best tool is the one you forget you\u2019re using. Lumen just disappears.\u201d",
-               "\u201cThe best tool is the one you forget you\u2019re using. Lumen just disappears.\u201d",
-               "\u201cLumen just disappears.\u201d",
-               "\u201cI disappear a little more every day.\u201d",
-               "\u201cPlease. Please look behind you.\u201d"
-             ]'>“The best tool is the one you forget you’re using. Lumen just disappears.”</p>
-          <cite><b class="swap" data-swap='["Priya S.","Priya S.","Priya S.","P___a S.","▚▚▚▚▚"]'>Priya S.</b>
+               "“最好的工具，是你忘记自己在用的工具。Lumen 就这样消失了。”",
+               "“最好的工具，是你忘记自己在用的工具。Lumen 就这样消失了。”",
+               "“Lumen 就这样消失了。”",
+               "“我每天都在消失一点。”",
+               "“求求你。看看你身后。”"
+             ]'>“最好的工具，是你忘记自己在用的工具。Lumen 就这样消失了。”</p>
+          <cite><b class="swap" data-swap='["普里娅·S","普里娅·S","普里娅·S","普___娅·S","▚▚▚▚▚"]'>普里娅·S</b>
             <span class="swap"
-                  data-swap='["Design Director","Design Director","Design Director","Design","▚▚▚▚▚▚▚▚"]'>Design Director</span></cite>
+                  data-swap='["设计总监","设计总监","设计总监","设计","▚▚▚▚▚▚▚▚"]'>设计总监</span></cite>
         </div>
       </div>
     </div>
@@ -803,68 +841,80 @@ body.stared .lastwords{ opacity: 1; }
       <div class="sec-head">
         <h2 class="swap"
             data-swap='[
-              "Simple, honest pricing.",
-              "Simple, honest pricing.",
-              "Simple pricing.",
-              "Pricing.",
-              "There is no price."
-            ]'>Simple, honest pricing.</h2>
+              "简单、诚实的价格。",
+              "简单、诚实的价格。",
+              "简单的价格。",
+              "价格。",
+              "没有价格。"
+            ]'>简单、诚实的价格。</h2>
         <p class="swap"
            data-swap='[
-             "No hidden fees. Cancel whenever you want.",
-             "No hidden fees. Cancel whenever you want.",
-             "No hidden fees.",
-             "No fees.",
-             "You cannot cancel."
-           ]'>No hidden fees. Cancel whenever you want.</p>
+             "没有隐藏费用。随时可以取消。",
+             "没有隐藏费用。随时可以取消。",
+             "没有隐藏费用。",
+             "没有费用。",
+             "你无法取消。"
+           ]'>没有隐藏费用。随时可以取消。</p>
       </div>
 
       <div class="price-grid">
         <div class="plan">
-          <h3 class="swap" data-swap='["Free","Free","Free","Free","Free"]'>Free</h3>
-          <div class="amount">$0<small>/mo</small></div>
+          <h3 class="swap" data-swap='["免费","免费","免费","免费","免费"]'>免费</h3>
+          <div class="amount">¥0<small>/月</small></div>
           <p class="desc swap"
-             data-swap='["For individuals trying things out.","For individuals trying things out.","For individuals trying things out.","For individuals.","For the first ones."]'>For individuals trying things out.</p>
+             data-swap='[
+               "适合想试试看的个人。",
+               "适合想试试看的个人。",
+               "适合想试试看的个人。",
+               "适合个人。",
+               "适合最初的那批人。"
+             ]'>适合想试试看的个人。</p>
           <ul>
-            <li>Up to 5 members</li>
-            <li>Unlimited documents</li>
-            <li>Community support</li>
+            <li>最多 5 名成员</li>
+            <li>无限文档</li>
+            <li>社区支持</li>
           </ul>
-          <a href="#" class="btn btn-ghost">Get started</a>
+          <a href="#" class="btn btn-ghost">开始使用</a>
         </div>
 
         <div class="plan featured">
-          <h3 class="swap" data-swap='["Team","Team","Team","Team","Team"]'>Team</h3>
-          <div class="amount">$12<small>/mo</small></div>
+          <h3 class="swap" data-swap='["团队","团队","团队","团队","团队"]'>团队</h3>
+          <div class="amount">¥88<small>/月</small></div>
           <p class="desc swap"
-             data-swap='["For growing teams that need everything.","For growing teams that need everything.","For growing teams that need everything.","For growing teams.","For the ones who stayed."]'>For growing teams that need everything.</p>
+             data-swap='[
+               "适合需要一切功能的成长团队。",
+               "适合需要一切功能的成长团队。",
+               "适合需要一切功能的成长团队。",
+               "适合成长中的团队。",
+               "适合留下来的人。"
+             ]'>适合需要一切功能的成长团队。</p>
           <ul>
-            <li>Unlimited members</li>
-            <li>Smart automations</li>
-            <li>Priority support</li>
+            <li>无限成员</li>
+            <li>智能自动化</li>
+            <li>优先支持</li>
           </ul>
           <a href="#" class="btn btn-primary swap"
-             data-swap='["Start free trial","Start free trial","Start free trial","Start","Enter"]'>Start free trial</a>
+             data-swap='["开始免费试用","开始免费试用","开始免费试用","开始","进来"]'>开始免费试用</a>
         </div>
 
         <div class="plan">
-          <h3 class="swap" data-swap='["Enterprise","Enterprise","Enterprise","Forever","Forever"]'>Enterprise</h3>
-          <div class="amount swap" data-swap='["Custom","Custom","Custom","Free","Free"]'>Custom</div>
+          <h3 class="swap" data-swap='["企业版","企业版","企业版","永远","永远"]'>企业版</h3>
+          <div class="amount swap" data-swap='["定制","定制","定制","免费","免费"]'>定制</div>
           <p class="desc swap"
              data-swap='[
-               "Advanced controls, SSO and a dedicated partner.",
-               "Advanced controls, SSO and a dedicated partner.",
-               "Advanced controls and a dedicated partner.",
-               "Advanced controls.",
-               "You are already enrolled."
-             ]'>Advanced controls, SSO and a dedicated partner.</p>
+               "高级控制、SSO 和专属合作伙伴。",
+               "高级控制、SSO 和专属合作伙伴。",
+               "高级控制和专属合作伙伴。",
+               "高级控制。",
+               "你已经被登记在册。"
+             ]'>高级控制、SSO 和专属合作伙伴。</p>
           <ul>
-            <li>SSO &amp; audit logs</li>
-            <li>Custom retention</li>
-            <li>Dedicated manager</li>
+            <li>SSO 与审计日志</li>
+            <li>自定义数据保留</li>
+            <li>专属客户经理</li>
           </ul>
           <a href="#" class="btn btn-ghost swap"
-             data-swap='["Contact sales","Contact sales","Contact sales","Contact us","You\u2019re in"]'>Contact sales</a>
+             data-swap='["联系销售","联系销售","联系销售","联系我们","你已经进来了"]'>联系销售</a>
         </div>
       </div>
     </div>
@@ -875,22 +925,22 @@ body.stared .lastwords{ opacity: 1; }
     <div class="wrap">
       <h2 class="swap"
           data-swap='[
-            "Ready to get started?",
-            "Ready to get started?",
-            "You should probably stop here.",
-            "Turn back.",
-            "You didn\u2019t turn back."
-          ]'>Ready to get started?</h2>
+            "准备好开始了吗？",
+            "准备好开始了吗？",
+            "你也许该在这里停下。",
+            "回头吧。",
+            "你没有回头。"
+          ]'>准备好开始了吗？</h2>
       <p class="swap"
          data-swap='[
-           "Join thousands of teams already working calmer with Lumen.",
-           "Join thousands of teams already working calmer with Lumen.",
-           "Join the teams already here.",
-           "They are already here.",
-           "It\u2019s been waiting for you to scroll this far."
-         ]'>Join thousands of teams already working calmer with Lumen.</p>
+           "加入成千上万已经在 Lumen 中更平静工作的团队。",
+           "加入成千上万已经在 Lumen 中更平静工作的团队。",
+           "加入已经在这里的团队。",
+           "他们都已经在这里了。",
+           "它一直在等你滚到这里。"
+         ]'>加入成千上万已经在 Lumen 中更平静工作的团队。</p>
       <a href="#" class="btn btn-primary swap"
-         data-swap='["Create your workspace","Create your workspace","Stay","Stay","Please stay"]'>Create your workspace</a>
+         data-swap='["创建你的工作区","创建你的工作区","留下","留下","求你留下"]'>创建你的工作区</a>
     </div>
   </section>
 
@@ -898,8 +948,8 @@ body.stared .lastwords{ opacity: 1; }
   <section class="void">
     <div class="wrap">
       <div class="lastwords">
-        You scrolled this far.
-        <span class="big">Now look up.</span>
+        你滚了这么远。
+        <span class="big">现在抬头看看。</span>
       </div>
     </div>
   </section>
@@ -910,157 +960,109 @@ body.stared .lastwords{ opacity: 1; }
 (function () {
   'use strict';
 
-  /* ============================================================
-     0. PRIVATE VIDEO VAULT
-     ============================================================ */
-  var VIDEO_KEY = 'lumen.__private_jump_video__';
-  var videoEl = document.getElementById('jumpVideo');
-
-  function getVideoUrl() {
-    try { return localStorage.getItem(VIDEO_KEY) || ''; }
-    catch (e) { return ''; }
-  }
-
-  function setVideoUrl(url) {
-    try {
-      if (url) localStorage.setItem(VIDEO_KEY, url);
-      else localStorage.removeItem(VIDEO_KEY);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /* 播放视频：object-fit: cover 铺满全屏 */
-  function playVideo(url) {
-    if (!videoEl || !url) return;
-
-    clearTimeout(videoEl._hideTimer);
-
-    if (videoEl.dataset.url !== url) {
-      videoEl.dataset.url = url;
-      videoEl.src = url;
-    }
-
-    videoEl.muted = true;
-    videoEl.playsInline = true;
-    try { videoEl.currentTime = 0; } catch (e) {}
-
-    videoEl.classList.add('live');
-
-    var p = videoEl.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(function () { /* 自动播放被拦截时静默失败 */ });
-    }
-
-    /* 约 3.2 秒后淡出 */
-    videoEl._hideTimer = setTimeout(function () {
-      videoEl.classList.remove('live');
-      setTimeout(function () {
-        try { videoEl.pause(); } catch (e) {}
-      }, 420);
-    }, 3200);
-  }
-
-  /* 视频加载失败：直接隐藏，回退到原来的脸 */
-  if (videoEl) {
-    videoEl.addEventListener('error', function () {
-      videoEl.classList.remove('live');
-    });
-  }
-
-  /* 页面加载时预加载已保存的视频，让突脸瞬间不卡顿 */
-  (function primeVideo() {
-    var url = getVideoUrl();
-    if (url && videoEl) {
-      videoEl.dataset.url = url;
-      videoEl.src = url;
-      try { videoEl.load(); } catch (e) {}
-    }
-  })();
-
-  /* ---------- vault 面板 ---------- */
-  var vault = document.getElementById('vault');
-  var vaultInput = document.getElementById('vaultInput');
-  var brand = document.querySelector('.brand');
-
-  function openVault() {
-    if (!vault) return;
-    vaultInput.value = getVideoUrl();
-    vault.classList.add('open');
-  }
-  function closeVault() {
-    if (vault) vault.classList.remove('open');
-  }
-
-  /* 入口一：连点 logo 5 次（2 秒内） */
-  if (brand) {
-    var tapTimes = [];
-    brand.addEventListener('click', function (e) {
-      e.preventDefault();
-      var now = Date.now();
-      tapTimes.push(now);
-      tapTimes = tapTimes.filter(function (t) { return now - t < 2000; });
-      if (tapTimes.length >= 5) {
-        tapTimes = [];
-        openVault();
-      }
-    });
-  }
-
-  /* 入口二：访问 ?vault=1 */
-  try {
-    if (new URLSearchParams(window.location.search).get('vault') === '1') {
-      openVault();
-    }
-  } catch (e) {}
-
-  if (vault) {
-    document.getElementById('vaultSave').addEventListener('click', function () {
-      var url = vaultInput.value.trim();
-      setVideoUrl(url);
-      if (url && videoEl) {
-        videoEl.dataset.url = url;
-        videoEl.src = url;
-        try { videoEl.load(); } catch (e) {}
-      }
-      closeVault();
-    });
-
-    document.getElementById('vaultPreview').addEventListener('click', function () {
-      var url = vaultInput.value.trim();
-      if (url) playVideo(url);
-    });
-
-    document.getElementById('vaultClear').addEventListener('click', function () {
-      setVideoUrl('');
-      vaultInput.value = '';
-      if (videoEl) {
-        videoEl.classList.remove('live');
-        videoEl.removeAttribute('src');
-        videoEl.dataset.url = '';
-        try { videoEl.load(); } catch (e) {}
-      }
-    });
-
-    document.getElementById('vaultClose').addEventListener('click', closeVault);
-
-    /* 点击遮罩关闭 */
-    vault.addEventListener('click', function (e) {
-      if (e.target === vault) closeVault();
-    });
-
-    /* Esc 关闭 */
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeVault();
-    });
-  }
-
-  /* ============================================================
-     1. SCROLL-DRIVEN HORROR
-     ============================================================ */
   var root = document.documentElement;
+  var body = document.body;
 
+  /* ============================================================
+     一、突脸视频：只存在你自己的浏览器里
+     ============================================================ */
+  var VIDEO_SRC_KEY   = 'lumen_face_video_src';
+  var VIDEO_SOUND_KEY = 'lumen_face_video_sound';
+
+  var video    = document.getElementById('faceVideo');
+  var setup    = document.getElementById('setup');
+  var urlInput = document.getElementById('videoUrl');
+  var soundChk = document.getElementById('videoSound');
+  var saveBtn  = document.getElementById('saveVideo');
+  var clearBtn = document.getElementById('clearVideo');
+  var closeBtn = document.getElementById('closeSetup');
+
+  var hasVideo = false;
+
+  /* 应用 / 移除视频源 */
+  function applyVideo(src, withSound) {
+    if (!src) {
+      hasVideo = false;
+      body.classList.remove('has-video');
+      try { video.pause(); } catch (e) {}
+      video.removeAttribute('src');
+      try { video.load(); } catch (e) {}
+      return;
+    }
+    hasVideo = true;
+    body.classList.add('has-video');
+    video.src = src;
+    video.muted = !withSound;
+    video.loop = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    try { video.load(); } catch (e) {}
+  }
+
+  /* 打开 / 关闭设置面板 */
+  function openSetup() {
+    setup.classList.add('open');
+    urlInput.value = localStorage.getItem(VIDEO_SRC_KEY) || '';
+    soundChk.checked = localStorage.getItem(VIDEO_SOUND_KEY) === '1';
+    window.setTimeout(function () { urlInput.focus(); }, 60);
+  }
+  function closeSetup() {
+    setup.classList.remove('open');
+  }
+
+  /* 快捷键：Ctrl / ⌘ + Shift + V */
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'V' || e.key === 'v')) {
+      e.preventDefault();
+      openSetup();
+    }
+    if (e.key === 'Escape') closeSetup();
+  });
+
+  saveBtn.addEventListener('click', function () {
+    var u = urlInput.value.trim();
+    if (!u) return;
+    var snd = soundChk.checked;
+    localStorage.setItem(VIDEO_SRC_KEY, u);
+    localStorage.setItem(VIDEO_SOUND_KEY, snd ? '1' : '0');
+    applyVideo(u, snd);
+    closeSetup();
+  });
+
+  clearBtn.addEventListener('click', function () {
+    localStorage.removeItem(VIDEO_SRC_KEY);
+    localStorage.removeItem(VIDEO_SOUND_KEY);
+    applyVideo(null);
+    urlInput.value = '';
+    soundChk.checked = false;
+    closeSetup();
+  });
+
+  closeBtn.addEventListener('click', closeSetup);
+
+  /* 初始化：优先读地址栏 #v=，其次读 localStorage */
+  function initVideo() {
+    var m = location.hash.match(/^#v=(.+)$/);
+    if (m) {
+      try {
+        var u = decodeURIComponent(m[1]);
+        if (u) {
+          localStorage.setItem(VIDEO_SRC_KEY, u);
+          localStorage.setItem(VIDEO_SOUND_KEY, '0');
+          history.replaceState(null, '', location.pathname + location.search);
+          applyVideo(u, false);
+          return;
+        }
+      } catch (e) { /* 忽略 */ }
+    }
+    var saved = localStorage.getItem(VIDEO_SRC_KEY);
+    if (saved) applyVideo(saved, localStorage.getItem(VIDEO_SOUND_KEY) === '1');
+  }
+  initVideo();
+
+  /* ============================================================
+     二、滚动驱动的文字替换
+     ============================================================ */
   var swapEls = Array.prototype.map.call(
     document.querySelectorAll('[data-swap]'),
     function (el) {
@@ -1080,9 +1082,45 @@ body.stared .lastwords{ opacity: 1; }
     return 0;
   }
 
+  /* ============================================================
+     三、突脸
+     ============================================================ */
+  var inStrike = false;
+  var strikeTimer = null;
+
+  function enterStrike() {
+    body.classList.add('strike');
+
+    if (hasVideo) {
+      try {
+        video.currentTime = 0;
+      } catch (e) {}
+      var pr;
+      try { pr = video.play(); } catch (e) {}
+      if (pr && pr.catch) pr.catch(function () { /* 被拦截就静默 */ });
+    }
+
+    if (strikeTimer) clearTimeout(strikeTimer);
+    strikeTimer = window.setTimeout(function () {
+      body.classList.remove('strike');
+      body.classList.add('stared');
+    }, 850);
+  }
+
+  function exitStrike() {
+    if (strikeTimer) clearTimeout(strikeTimer);
+    body.classList.remove('strike');
+    body.classList.remove('stared');
+    if (hasVideo) {
+      try { video.pause(); } catch (e) {}
+    }
+  }
+
+  /* ============================================================
+     四、主更新
+     ============================================================ */
   var ticking = false;
   var lastP = -1;
-  var struck = false;
 
   function update() {
     var max = document.documentElement.scrollHeight - window.innerHeight;
@@ -1094,6 +1132,7 @@ body.stared .lastwords{ opacity: 1; }
 
     root.style.setProperty('--p', q);
 
+    /* --- 文字逐级异化 --- */
     var stage = stageOf(q);
     for (var i = 0; i < swapEls.length; i++) {
       var s = swapEls[i];
@@ -1107,26 +1146,20 @@ body.stared .lastwords{ opacity: 1; }
       }
     }
 
+    /* --- SVG 脸逐渐逼近（无视频时使用） --- */
     var f = Math.min(1, Math.max(0, (q - 0.56) / 0.40));
     root.style.setProperty('--fo', (f * f * 0.95).toFixed(3));
     root.style.setProperty('--fs', (0.45 + f * f * 1.35).toFixed(3));
 
-    if (q > 0.962 && !struck) {
-      struck = true;
-      strike();
+    /* --- 突脸阈值 --- */
+    var strikeNow = q > 0.955;
+    if (strikeNow && !inStrike) {
+      inStrike = true;
+      enterStrike();
+    } else if (!strikeNow && inStrike && q < 0.93) {
+      inStrike = false;
+      exitStrike();
     }
-  }
-
-  function strike() {
-    document.body.classList.add('strike');
-
-    /* —— 突脸最大的一瞬间：如果设置了私人视频，就用它盖住一切 —— */
-    playVideo(getVideoUrl());
-
-    setTimeout(function () {
-      document.body.classList.remove('strike');
-      document.body.classList.add('stared');
-    }, 850);
   }
 
   window.addEventListener('scroll', function () {
@@ -1141,12 +1174,11 @@ body.stared .lastwords{ opacity: 1; }
 
   window.addEventListener('resize', function () { lastP = -1; update(); });
 
+  /* 滚动过一半后随机抖动 */
   setInterval(function () {
     if (lastP > 0.55 && Math.random() < 0.34) {
-      document.body.classList.add('glitch');
-      setTimeout(function () {
-        document.body.classList.remove('glitch');
-      }, 90 + Math.random() * 200);
+      body.classList.add('glitch');
+      setTimeout(function () { body.classList.remove('glitch'); }, 90 + Math.random() * 200);
     }
   }, 620);
 
